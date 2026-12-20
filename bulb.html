@@ -331,13 +331,29 @@
   endSound.preload = 'auto';
   endSound.addEventListener('ended', () => { if (finished) bulbEls[2].classList.remove('blink'); });
 
-  function playSound() {
+  // 緑・黄の終わりの音（3回くり返す）
+  const chime = new Audio('nc1277.wav');
+  chime.preload = 'auto';
+  let chimeLeft = 0;
+  chime.addEventListener('ended', () => {
+    if (--chimeLeft > 0) { chime.currentTime = 0; chime.play().catch(() => {}); }
+  });
+
+  // i: 終わった電球（0=緑,1=黄 は nc1277.wav を3回、2=赤 は nc54915.mp3 を1回）
+  function playSound(i) {
+    stopSound();
     try {
-      endSound.pause(); endSound.currentTime = 0;
-      endSound.play().catch(() => {});
+      if (i < 2) {
+        chimeLeft = 3;
+        chime.play().catch(() => {});
+      } else {
+        endSound.play().catch(() => {});
+      }
     } catch (e) {}
   }
   function stopSound() {
+    chimeLeft = 0;
+    try { chime.pause(); chime.currentTime = 0; } catch (e) {}
     try { endSound.pause(); endSound.currentTime = 0; } catch (e) {}
   }
 
@@ -396,7 +412,7 @@
 
   // 電球の時間が終わったとき
   function bulbEnd() {
-    if (cfg.sound[idx]) playSound();
+    if (cfg.sound[idx]) playSound(nextIndex(idx) < 0 ? 2 : idx);
     const nxt = nextIndex(idx);
     if (nxt < 0) {
       // 最後の電球が終わった
@@ -422,7 +438,6 @@
   function goNext() {
     const nxt = nextIndex(idx);
     waiting = false;
-    stopSound();
     if (nxt < 0) { reset(); return; }
     idx = nxt; remainMs = cfg.secs[idx] * 1000;
     run();
@@ -441,7 +456,7 @@
       document.querySelectorAll('.timeBox').forEach(b => { b.style.background = '#ffd6d6'; setTimeout(() => b.style.background = '', 400); });
       return;
     }
-    try { endSound.load(); } catch (e) {}
+    try { endSound.load(); chime.load(); } catch (e) {}
     $('setScreen').classList.remove('active');
     $('runScreen').classList.add('active');
     document.body.classList.add('runMode');
