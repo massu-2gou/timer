@@ -136,6 +136,9 @@
   let rafId = null;
   const endSound = new Audio('nc54915.mp3');
   endSound.preload = 'auto';
+  // 音が最後まで鳴り終わったら、画面の点滅も終わる
+  endSound.addEventListener('ended', () => document.body.classList.remove('done'));
+  let flashTimer = null;
   let audioCtx = null;
   let lastBeepSec = null;
 
@@ -248,11 +251,16 @@
   function finish() {
     document.body.classList.add('done');
     // 時間切れの音（1回だけ）
-    try { endSound.currentTime = 0; endSound.play().catch(() => {}); } catch (e) {}
+    try {
+      endSound.currentTime = 0;
+      // 音が鳴らせなかったときは、20秒で点滅を止める
+      endSound.play().catch(() => { flashTimer = setTimeout(() => document.body.classList.remove('done'), 20000); });
+    } catch (e) {}
   }
   function stopAlarm() {
     document.body.classList.remove('done');
     try { endSound.pause(); endSound.currentTime = 0; } catch (e) {}
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
   }
 
   // ---------- 音（外部ファイル不要） ----------
