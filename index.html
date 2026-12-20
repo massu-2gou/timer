@@ -20,7 +20,12 @@
   .bandTop, .bandBottom { background: #003399; color: #fff; flex: none; }
   .bandTop { height: 6vh; display: flex; align-items: center; justify-content: center;
              font-weight: bold; letter-spacing: .15em; font-size: 3vh; }
-  .bandBottom { height: 6vh; display: flex; align-items: center; padding-left: 1.2vw; }
+  .bandBottom { height: 6vh; display: flex; align-items: center; justify-content: space-between; padding: 0 1.2vw; }
+  #examLink { color: #fff; font-size: 3vh; font-weight: bold; text-decoration: none; display: flex; align-items: center; gap: .6vw;
+              border: .3vh solid #fff; border-radius: 1vh; padding: .4vh 1.2vw; }
+  #examLink:hover { background: rgba(255,255,255,.15); }
+  #examLink .arrow { color: #9be27a; }
+  body.clockMode #examLink { display: none; }
   #backBtn { display: none; color: #fff; font-size: 3.4vh; font-weight: bold; cursor: pointer; align-items: center; gap: .6vw; }
   #backBtn .arrow { color: #9be27a; font-size: 4vh; }
   body.clockMode #backBtn { display: flex; }
@@ -114,7 +119,7 @@
     </div>
   </div>
 
-  <div class="bandBottom"><div id="backBtn"><span class="arrow">◀</span>もどる</div></div>
+  <div class="bandBottom"><div id="backBtn"><span class="arrow">◀</span>もどる</div><a id="examLink" href="exam.html">テスト用タイマー<span class="arrow">▶</span></a></div>
 </div>
 
 <script>
@@ -129,7 +134,8 @@
   let endAt = 0;            // 終了予定時刻
   let running = false;
   let rafId = null;
-  let alarmTimer = null;
+  const endSound = new Audio('nc54915.mp3');
+  endSound.preload = 'auto';
   let audioCtx = null;
   let lastBeepSec = null;
 
@@ -241,16 +247,12 @@
   // ---------- 終了 ----------
   function finish() {
     document.body.classList.add('done');
-    let n = 0;
-    const ring = () => { beep(880, 0.18); setTimeout(() => beep(880, 0.18), 250); };
-    ring();
-    alarmTimer = setInterval(() => {
-      if (++n >= 6) { clearInterval(alarmTimer); alarmTimer = null; } else ring();
-    }, 1000);
+    // 時間切れの音（1回だけ）
+    try { endSound.currentTime = 0; endSound.play().catch(() => {}); } catch (e) {}
   }
   function stopAlarm() {
     document.body.classList.remove('done');
-    if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
+    try { endSound.pause(); endSound.currentTime = 0; } catch (e) {}
   }
 
   // ---------- 音（外部ファイル不要） ----------
