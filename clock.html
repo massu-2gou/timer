@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>時刻タイマー</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #fff; color: #000;
+    font-family: Arial, "Helvetica Neue", "Hiragino Sans", "Meiryo", sans-serif;
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  body { display: flex; flex-direction: column; }
+  button, input { font-family: inherit; }
+
+  #topLinks { display: flex; justify-content: space-between; padding: 2px 6px; height: 22px; flex: none; }
+  #topLinks a { color: #00e; font-size: 14px; cursor: pointer; text-decoration: underline; }
+
+  .frame { width: min(1500px, 94vw); margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .bandTop, .bandBottom { background: #003399; color: #fff; flex: none; }
+  .bandTop { height: 6vh; display: flex; align-items: center; justify-content: center;
+             font-weight: bold; letter-spacing: .15em; font-size: 3vh; }
+  .bandBottom { height: 6vh; display: flex; align-items: center; justify-content: space-between; padding: 0 1.2vw; }
+  .bandLink { color: #fff; font-size: 3.4vh; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: .6vw; text-decoration: none; }
+  .bandLink .arrow { color: #9be27a; font-size: 4vh; }
+  #settingsLink { display: none; }
+  body.runMode #settingsLink { display: flex; }
+  body.runMode #normalLink { display: none; }
+  #nowSmall { font-size: 3vh; font-weight: bold; font-variant-numeric: tabular-nums; }
+
+  .main { flex: 1; min-height: 0; position: relative; }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.active { display: flex; }
+
+  /* ボタン（index.html と同じ） */
+  .btn {
+    border: .5vh solid #222; border-radius: 1.6vh; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; color: #000;
+    background: linear-gradient(#2ecc71, #3ff08a);
+    box-shadow: inset 0 0 0 .4vh rgba(255,255,255,.25);
+    white-space: nowrap; padding: 0;
+  }
+  .btn:active { transform: translateY(2px); filter: brightness(.92); }
+  .btn.red { background: linear-gradient(#d40000, #ff1a1a); }
+
+  .c0 { --c: #33cc00; } .c1 { --c: #e6a000; } .c2 { --c: #dd0000; }
+
+  /* ---------- 設定画面 ---------- */
+  #setScreen { flex-direction: column; align-items: center; justify-content: space-evenly; }
+  .heading { font-size: 3.2vh; margin: 0; font-weight: bold; }
+  .sub { font-size: 2.3vh; color: #555; font-weight: normal; }
+
+  #fixedRow { display: flex; gap: 1.2vw; width: 92%; }
+  .fixedInput {
+    flex: 1; height: 6vh; font-size: 3.2vh; text-align: center;
+    border: .4vh solid #222; border-radius: 1vh; padding: 0 .4em; user-select: text; min-width: 0;
+  }
+
+  #bulbRow { display: flex; gap: 1.5vw; width: 92%; }
+  .bulbSet { flex: 1; border: .8vh solid var(--c); border-radius: 2.2vh; padding: 1.2vh 1vw; display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+  .bulbSet .name { font-size: 2.8vh; font-weight: bold; color: var(--c); }
+  .endRow { display: flex; align-items: center; gap: 1vw; }
+  .endTime {
+    font-size: 7vh; font-variant-numeric: tabular-nums; border: .5vh solid var(--c); border-radius: 1.6vh;
+    padding: .2vh 1.4vw; cursor: pointer; background: #fff; min-width: 12vw; text-align: center;
+  }
+  .endTime:hover { filter: brightness(.95); }
+  .endTime.bad { background: #ffd6d6; }
+  .made { font-size: 3vh; font-weight: bold; }
+  .roundBtn {
+    width: 7.5vh; height: 7.5vh; border-radius: 50%; border: none; flex: none;
+    background: var(--c); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .roundBtn svg { width: 62%; height: 62%; fill: #fff; }
+  .bulbText {
+    width: 100%; height: 5.5vh; font-size: 3vh; text-align: center;
+    border: .4vh solid var(--c); border-radius: 1vh; padding: 0 .4em; user-select: text;
+  }
+  #setMsg { font-size: 2.6vh; color: #c00; font-weight: bold; min-height: 3vh; margin: 0; }
+  #setBtn { width: 50%; height: 11vh; font-size: 6.5vh; flex: none; }
+
+  /* 時刻入力パネル */
+  #padOverlay { position: fixed; inset: 0; background: rgba(255,255,255,.75); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #padOverlay.open { display: flex; }
+  #pad { background: var(--c); border-radius: 3vh; padding: 2.4vh; width: min(560px, 90vw); display: flex; flex-direction: column; gap: 1.6vh; box-shadow: 0 1vh 4vh rgba(0,0,0,.3); }
+  #padLabel { color: #fff; font-size: 3vh; font-weight: bold; text-align: center; }
+  #padDisplay { background: #fff; border-radius: 2vh; height: 11vh; display: flex; align-items: center; justify-content: center; position: relative; font-size: 8vh; font-variant-numeric: tabular-nums; }
+  #padBack { position: absolute; left: 2.5vh; top: 50%; transform: translateY(-50%); font-size: 5vh; color: #e88; cursor: pointer; border: none; background: none; }
+  #padKeys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.4vh; }
+  #padKeys button, #padActions button {
+    border: none; border-radius: 1.6vh; background: rgba(0,0,0,.45); color: #fff; font-size: 6vh; height: 9vh; cursor: pointer;
+  }
+  #padActions { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vh; }
+
+  /* ---------- タイマー画面 ---------- */
+  #runScreen { align-items: center; justify-content: space-between; gap: 2vw; padding: 1vh 0; }
+  #clock { height: 100%; aspect-ratio: 1 / 1; max-width: 50%; flex: none; }
+  #runRight { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 1vh 0; }
+  #bulbs { display: flex; justify-content: center; gap: 2.5vw; height: 19vh; flex: none; }
+  .bulb { height: 100%; aspect-ratio: 200 / 300; }
+  .bulb .on { opacity: 0; transition: opacity .25s; }
+  .bulb.lit .on { opacity: 1; }
+  .bulb.lit { filter: drop-shadow(0 0 2vh var(--glow)); }
+  .bulb.blink .on { animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+  #bulbTitle { font-size: 5.5vh; font-weight: bold; min-height: 6.5vh; line-height: 6.5vh; color: var(--c); text-align: center;
+               max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: none; }
+  #remainBox {
+    width: 100%; height: 17vh; background: #e6e8ff; border: .6vh solid #222; border-radius: 4vh; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  }
+  #remainLabel { font-size: 2.8vh; font-weight: bold; margin-bottom: .8vh; }
+  #remainTime { font-size: 10vh; font-variant-numeric: tabular-nums; }
+  #fixedLines { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .fixedLine { font-size: 4.2vh; font-weight: bold; line-height: 1.35; text-align: center; max-width: 100%;
+               overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .fixedLine:empty { display: none; }
+  #startBtn { width: 100%; height: 11vh; font-size: 6vh; flex: none; }
+</style>
+</head>
+<body>
+
+<div id="topLinks">
+  <a href="./">&lt; ふつうのタイマーへ</a>
+  <a id="fsLink">全画面にする</a>
+</div>
+
+<div class="frame">
+  <div class="bandTop">時刻タイマー</div>
+
+  <div class="main">
+    <!-- ===== 設定画面 ===== -->
+    <div class="screen active" id="setScreen">
+      <p class="heading">ずっと表示する文字 <span class="sub">（テスト名・クラスなど）</span></p>
+      <div id="fixedRow">
+        <input class="fixedInput" id="fixed0" maxlength="30">
+        <input class="fixedInput" id="fixed1" maxlength="30">
+        <input class="fixedInput" id="fixed2" maxlength="30">
+      </div>
+
+      <p class="heading">電球ごとの終わりの時刻と文字 <span class="sub">（時刻をクリックして入力）</span></p>
+      <div id="bulbRow">
+        <div class="bulbSet c0">
+          <div class="name">緑</div>
+          <div class="endRow"><div class="endTime" data-i="0" id="end0">--:--</div><span class="made">まで</span><button class="roundBtn" data-sound="0" title="終わったら音を鳴らす／鳴らさない"></button></div>
+          <input class="bulbText" id="text0" maxlength="30">
+        </div>
+        <div class="bulbSet c1">
+          <div class="name">黄</div>
+          <div class="endRow"><div class="endTime" data-i="1" id="end1">--:--</div><span class="made">まで</span><button class="roundBtn" data-sound="1" title="終わったら音を鳴らす／鳴らさない"></button></div>
+          <input class="bulbText" id="text1" maxlength="30">
+        </div>
+        <div class="bulbSet c2">
+          <div class="name">赤</div>
+          <div class="endRow"><div class="endTime" data-i="2" id="end2">--:--</div><span class="made">まで</span><button class="roundBtn" data-sound="2" title="終わったら音を鳴らす／鳴らさない"></button></div>
+          <input class="bulbText" id="text2" maxlength="30">
+        </div>
+      </div>
+      <p id="setMsg"></p>
+      <button class="btn" id="setBtn">セット</button>
+    </div>
+
+    <!-- ===== タイマー画面 ===== -->
+    <div class="screen" id="runScreen">
+      <canvas id="clock"></canvas>
+      <div id="runRight">
+        <div id="bulbs"></div>
+        <div id="bulbTitle"></div>
+        <div id="remainBox"><div id="remainLabel">スタートを押してください</div><div id="remainTime">--:--</div></div>
+        <div id="fixedLines">
+          <div class="fixedLine" id="line0"></div>
+          <div class="fixedLine" id="line1"></div>
+          <div class="fixedLine" id="line2"></div>
+        </div>
+        <button class="btn" id="startBtn">スタート</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bandBottom">
+    <a class="bandLink" id="normalLink" href="./"><span class="arrow">◀</span>ふつうのタイマー</a>
+    <div class="bandLink" id="settingsLink"><span class="arrow">◀</span>せってい</div>
+    <span id="nowSmall"></span>
+  </div>
+</div>
+
+<!-- 時刻入力パネル -->
+<div id="padOverlay">
+  <div id="pad">
+    <div id="padLabel"></div>
+    <div id="padDisplay"><button id="padBack" title="1文字けす">✖</button><span id="padTime">--:--</span></div>
+    <div id="padKeys">
+      <button data-d="5">5</button><button data-d="6">6</button><button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
+      <button data-d="0">0</button><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button><button data-d="4">4</button>
+    </div>
+    <div id="padActions"><button id="padCancel" title="やめる">✖</button><button id="padOk" title="決定">✔</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const pad2 = n => String(n).padStart(2, '0');
+  const NAMES = ['緑', '黄', '赤'];
+  const COLORS = [
+    { on: '#22ff22', on2: '#00b300', off: '#4d6b3a', glow: 'rgba(40,255,40,.85)', ring: '#33cc00' },
+    { on: '#ffd21f', on2: '#e69500', off: '#7a6427', glow: 'rgba(255,200,0,.85)', ring: '#ffbf00' },
+    { on: '#ff3b3b', on2: '#b30000', off: '#6e2f2f', glow: 'rgba(255,40,40,.85)', ring: '#e60000' }
+  ];
+
+  // ---------- 設定（このブラウザに保存） ----------
+  let cfg = { fixed: ['', '', ''], texts: ['', '', ''], ends: [null, null, null], sound: [true, true, true] };
+  try {
+    const saved = JSON.parse(localStorage.getItem('clockTimer') || 'null');
+    if (saved) cfg = Object.assign(cfg, saved);
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem('clockTimer', JSON.stringify(cfg)); } catch (e) {} };
+
+  // ends は「0時からの分」で持つ（例 10:45 → 645）
+  const minToText = m => m == null ? '--:--' : `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+  function minToDate(m) {
+    const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d.getTime();
+  }
+
+  const ICON = {
+    soundOn:  '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M14 8.5a4.5 4.5 0 0 1 0 7v-1.8a2.8 2.8 0 0 0 0-3.4z"/><path d="M14 4.5a8.5 8.5 0 0 1 0 15v-1.9a6.7 6.7 0 0 0 0-11.2z"/></svg>',
+    soundOff: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.2 8.8l1.4-1.4 2.2 2.2 2.2-2.2 1.4 1.4-2.2 2.2 2.2 2.2-1.4 1.4-2.2-2.2-2.2 2.2-1.4-1.4 2.2-2.2z"/></svg>'
+  };
+
+  function renderSettings() {
+    [0, 1, 2].forEach(i => {
+      $('fixed' + i).value = cfg.fixed[i] || '';
+      $('text' + i).value = cfg.texts[i] || '';
+      $('end' + i).textContent = minToText(cfg.ends[i]);
+      $('end' + i).classList.remove('bad');
+    });
+    document.querySelectorAll('[data-sound]').forEach(b => {
+      b.innerHTML = cfg.sound[+b.dataset.sound] ? ICON.soundOn : ICON.soundOff;
+    });
+  }
+  [0, 1, 2].forEach(i => {
+    $('fixed' + i).addEventListener('input', () => { cfg.fixed[i] = $('fixed' + i).value; save(); });
+    $('text' + i).addEventListener('input', () => { cfg.texts[i] = $('text' + i).value; save(); });
+  });
+  document.querySelectorAll('[data-sound]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.sound; cfg.sound[i] = !cfg.sound[i]; save(); renderSettings();
+  });
+
+  // ---------- 時刻入力パネル（時:分） ----------
+  let padIndex = 0, padDigits = '';
+  function padRender() {
+    const s = padDigits.padStart(4, '0');
+    $('padTime').textContent = padDigits === '' ? '--:--' : `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+  }
+  function openPad(i) {
+    padIndex = i; padDigits = '';
+    $('pad').className = 'c' + i;
+    $('padLabel').textContent = NAMES[i] + 'が終わる時刻';
+    padRender();
+    $('padOverlay').classList.add('open');
+  }
+  function closePad() { $('padOverlay').classList.remove('open'); }
+  function padOk() {
+    if (padDigits === '') { cfg.ends[padIndex] = null; save(); renderSettings(); closePad(); return; }
+    const s = padDigits.padStart(4, '0');
+    const h = +s.slice(0, 2), m = +s.slice(2, 4);
+    if (h > 23 || m > 59) {
+      $('padTime').style.color = '#d00';
+      setTimeout(() => { $('padTime').style.color = ''; }, 400);
+      return;
+    }
+    cfg.ends[padIndex] = h * 60 + m; save(); renderSettings(); closePad();
+  }
+  document.querySelectorAll('.endTime').forEach(b => b.onclick = () => openPad(+b.dataset.i));
+  document.querySelectorAll('#padKeys [data-d]').forEach(b => b.onclick = () => {
+    if (padDigits.length >= 4) return;
+    padDigits += b.dataset.d; padRender();
+  });
+  $('padBack').onclick = () => { padDigits = padDigits.slice(0, -1); padRender(); };
+  $('padCancel').onclick = closePad;
+  $('padOk').onclick = padOk;
+  $('padOverlay').onclick = e => { if (e.target === $('padOverlay')) closePad(); };
+
+  // 設定のチェック：時刻が順番どおりか
+  function checkSettings() {
+    const used = [0, 1, 2].filter(i => cfg.ends[i] != null);
+    if (used.length === 0) return { ok: false, msg: '終わりの時刻を1つ以上入れてください', bad: [0, 1, 2] };
+    for (let k = 1; k < used.length; k++) {
+      if (cfg.ends[used[k]] <= cfg.ends[used[k - 1]]) {
+        return { ok: false, msg: `${NAMES[used[k]]}の時刻は、${NAMES[used[k - 1]]}の時刻よりあとにしてください`, bad: [used[k]] };
+      }
+    }
+    return { ok: true };
+  }
+
+  // ---------- 電球の絵 ----------
+  function bulbSVG(i) {
+    const c = COLORS[i];
+    const body = 'M100 10 C45 10 12 52 12 102 C12 145 42 168 58 196 C66 210 66 222 66 232 L134 232 C134 222 134 210 142 196 C158 168 188 145 188 102 C188 52 155 10 100 10 Z';
+    return `
+<svg class="bulb" viewBox="0 0 200 300" style="--glow:${c.glow}">
+  <defs>
+    <radialGradient id="gOn${i}" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${c.on}"/><stop offset="1" stop-color="${c.on2}"/></radialGradient>
+    <radialGradient id="gOff${i}" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".3" stop-color="${c.off}" stop-opacity=".85"/><stop offset="1" stop-color="${c.off}"/></radialGradient>
+    <linearGradient id="gBase${i}" x1="0" x2="1"><stop offset="0" stop-color="#8a5a2b"/><stop offset=".45" stop-color="#e0a060"/><stop offset="1" stop-color="#6b4220"/></linearGradient>
+  </defs>
+  <path fill="url(#gOff${i})" d="${body}"/>
+  <path class="on" fill="url(#gOn${i})" d="${body}"/>
+  <path d="M82 232 L82 170 L74 140 M118 232 L118 170 L126 140 M74 140 Q100 120 126 140" fill="none" stroke="rgba(60,40,20,.45)" stroke-width="3"/>
+  <ellipse cx="72" cy="70" rx="20" ry="34" fill="#fff" opacity=".35" transform="rotate(-25 72 70)"/>
+  <rect x="64" y="232" width="72" height="12" rx="4" fill="url(#gBase${i})"/>
+  <rect x="66" y="246" width="68" height="12" rx="4" fill="url(#gBase${i})"/>
+  <rect x="68" y="260" width="64" height="12" rx="4" fill="url(#gBase${i})"/>
+  <path d="M76 274 L124 274 L112 292 L88 292 Z" fill="#3a2a1a"/>
+</svg>`;
+  }
+  $('bulbs').innerHTML = [0, 1, 2].map(bulbSVG).join('');
+  const bulbEls = [...document.querySelectorAll('#bulbs .bulb')];
+
+  // ---------- 音 ----------
+  const endSound = new Audio('nc54915.mp3');   // 最後の電球の終わり（1回）
+  const chime = new Audio('nc1277.wav');       // 途中の電球の終わり（3回）
+  endSound.preload = chime.preload = 'auto';
+  let chimeLeft = 0;
+  chime.addEventListener('ended', () => { if (--chimeLeft > 0) { chime.currentTime = 0; chime.play().catch(() => {}); } });
+  endSound.addEventListener('ended', () => bulbEls.forEach(b => b.classList.remove('blink')));
+  function stopSound() {
+    chimeLeft = 0;
+    try { chime.pause(); chime.currentTime = 0; } catch (e) {}
+    try { endSound.pause(); endSound.currentTime = 0; } catch (e) {}
+  }
+  function playSound(last) {
+    stopSound();
+    try {
+      if (last) endSound.play().catch(() => {});
+      else { chimeLeft = 3; chime.play().catch(() => {}); }
+    } catch (e) {}
+  }
+
+  // ---------- タイマーの状態 ----------
+  let running = false;
+  let startAt = 0;        // スタートを押した時刻
+  let ends = [];          // 各電球の終わり（ミリ秒、未設定は null）
+  let current = -1;       // いま点いている電球（-1=まだ／-2=終わった）
+  let flashTimer = null;
+  let lastIdx = 2;        // 時刻が入っている最後の電球
+
+  function computeIndex(now) {
+    for (let i = 0; i < 3; i++) if (ends[i] != null && now < ends[i]) return i;
+    return -2;
+  }
+
+  function start() {
+    const now = Date.now();
+    ends = cfg.ends.map(m => m == null ? null : minToDate(m));
+    lastIdx = [2, 1, 0].find(i => ends[i] != null);
+    if (computeIndex(now) === -2) {
+      $('remainLabel').textContent = 'もう全部の時刻をすぎています';
+      return;
+    }
+    try { endSound.load(); chime.load(); } catch (e) {}
+    startAt = now; running = true;
+    current = computeIndex(now);
+    $('startBtn').textContent = 'ストップ';
+    $('startBtn').classList.add('red');
+  }
+  function stop() {
+    running = false; current = -1; stopSound();
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+    bulbEls.forEach(b => b.classList.remove('lit', 'blink'));
+    $('startBtn').textContent = 'スタート';
+    $('startBtn').classList.remove('red');
+  }
+
+  // 1フレームごとの更新
+  function tick() {
+    const now = Date.now();
+    const nowD = new Date(now);
+    $('nowSmall').textContent = `いま ${pad2(nowD.getHours())}:${pad2(nowD.getMinutes())}:${pad2(nowD.getSeconds())}`;
+
+    if (running && current !== -2) {
+      const idx = computeIndex(now);
+      if (idx !== current) {
+        // 電球が切りかわった：終わった電球の音を鳴らす
+        const ended = current;
+        current = idx;
+        if (ended >= 0 && cfg.sound[ended]) playSound(idx === -2);
+        if (idx === -2) {
+          bulbEls[lastIdx].classList.add('blink');
+          flashTimer = setTimeout(() => bulbEls.forEach(b => b.classList.remove('blink')), cfg.sound[ended] ? 60000 : 20000);
+        }
+      }
+    }
+
+    // 電球・文字・残り時間
+    const show = running ? (current === -2 ? lastIdx : current) : -1;
+    bulbEls.forEach((b, i) => b.classList.toggle('lit', i === show));
+    const title = $('bulbTitle');
+    title.textContent = show >= 0 ? (cfg.texts[show] || '') : '';
+    title.className = show >= 0 ? 'c' + show : '';
+
+    if (running && current >= 0) {
+      const sec = Math.max(0, Math.ceil((ends[current] - now) / 1000));
+      $('remainLabel').textContent = `${NAMES[current]}が終わるまで（${minToText(cfg.ends[current])}）`;
+      $('remainTime').textContent = sec >= 3600 ? `${Math.floor(sec / 3600)}:${pad2(Math.floor(sec % 3600 / 60))}:${pad2(sec % 60)}` : `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`;
+      document.title = $('remainTime').textContent + ' - 時刻タイマー';
+    } else if (running && current === -2) {
+      $('remainLabel').textContent = `${minToText(cfg.ends[lastIdx])} になりました`;
+      $('remainTime').textContent = 'おわり';
+      document.title = 'おわり - 時刻タイマー';
+    } else if (!running && $('remainLabel').textContent !== 'もう全部の時刻をすぎています') {
+      $('remainLabel').textContent = 'スタートを押してください';
+      $('remainTime').textContent = '--:--';
+      document.title = '時刻タイマー';
+    }
+
+    if ($('runScreen').classList.contains('active')) drawClock(now);
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- 時計（いまの時刻） ----------
+  // 外側のわっかに、これからの1時間分の「緑・黄・赤」の区間を、長い針（分）の位置で色分けして表示する
+  function drawClock(now) {
+    const cv = $('clock'), ctx = cv.getContext('2d');
+    const W = cv.width; if (!W) return;
+    const c = W / 2, R = W / 2 * 0.96;
+    const d = new Date(now);
+    const h = d.getHours() % 12, m = d.getMinutes(), s = d.getSeconds() + d.getMilliseconds() / 1000;
+    const top = -Math.PI / 2;
+    const minuteAng = t => { const x = new Date(t); return top + ((x.getMinutes() + x.getSeconds() / 60 + x.getMilliseconds() / 60000) / 60) * Math.PI * 2; };
+
+    ctx.clearRect(0, 0, W, W);
+
+    // 外わく
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = R * 0.05;
+    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fillStyle = '#222'; ctx.fill();
+    ctx.restore();
+    const face = R * 0.93;
+    ctx.beginPath(); ctx.arc(c, c, face, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+
+    // 色分け（これから60分以内の部分だけ）
+    const ringOut = face, ringIn = face * 0.72;
+    const periods = [];
+    const from0 = running ? Math.max(now, startAt) : now;
+    let prevEnd = running ? startAt : now;
+    const plan = running ? ends : cfg.ends.map(x => x == null ? null : minToDate(x));
+    for (let i = 0; i < 3; i++) {
+      if (plan[i] == null) continue;
+      const a = Math.max(prevEnd, now), b = Math.min(plan[i], now + 3600000);
+      if (b > a) periods.push({ i, a, b });
+      prevEnd = Math.max(prevEnd, plan[i]);
+    }
+    periods.forEach(p => {
+      let a0 = minuteAng(p.a), a1 = minuteAng(p.b);
+      if (p.b - p.a >= 3600000 - 500) a1 = a0 + Math.PI * 2;
+      else if (a1 <= a0) a1 += Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(c, c, ringOut, a0, a1, false);
+      ctx.arc(c, c, ringIn, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[p.i].ring;
+      ctx.globalAlpha = running ? 0.9 : 0.45;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    // 目もり
+    for (let k = 0; k < 60; k++) {
+      const a = top + k / 60 * Math.PI * 2, big = k % 5 === 0;
+      const r1 = face * (big ? 0.86 : 0.91), r2 = face * 0.98;
+      ctx.beginPath();
+      ctx.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+      ctx.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2);
+      ctx.lineWidth = big ? face * 0.025 : face * 0.01; ctx.strokeStyle = '#222'; ctx.stroke();
+    }
+    // 数字
+    ctx.fillStyle = '#111';
+    ctx.font = `bold ${face * 0.13}px Arial, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let n = 1; n <= 12; n++) {
+      const a = top + n / 12 * Math.PI * 2;
+      ctx.fillText(String(n), c + Math.cos(a) * face * 0.6, c + Math.sin(a) * face * 0.62);
+    }
+
+    // 針
+    const hand = (ang, len, width, color) => {
+      ctx.save(); ctx.translate(c, c); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(-len * 0.12, 0); ctx.lineTo(len, 0);
+      ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.stroke();
+      ctx.restore();
+    };
+    hand(top + ((h + m / 60 + s / 3600) / 12) * Math.PI * 2, face * 0.5, face * 0.06, '#111');
+    hand(top + ((m + s / 60) / 60) * Math.PI * 2, face * 0.82, face * 0.04, '#111');
+    hand(top + (s / 60) * Math.PI * 2, face * 0.88, face * 0.012, '#e00000');
+    ctx.beginPath(); ctx.arc(c, c, face * 0.045, 0, Math.PI * 2); ctx.fillStyle = '#e00000'; ctx.fill();
+  }
+  function resizeClock() {
+    const cv = $('clock'), dpr = window.devicePixelRatio || 1;
+    const rect = cv.getBoundingClientRect();
+    cv.width = cv.height = Math.round(Math.max(10, Math.min(rect.width, rect.height)) * dpr);
+  }
+  window.addEventListener('resize', () => { if ($('runScreen').classList.contains('active')) resizeClock(); });
+
+  // ---------- 画面の切りかえ ----------
+  function showRun() {
+    const chk = checkSettings();
+    if (!chk.ok) {
+      $('setMsg').textContent = chk.msg;
+      chk.bad.forEach(i => $('end' + i).classList.add('bad'));
+      return;
+    }
+    $('setMsg').textContent = '';
+    [0, 1, 2].forEach(i => { $('line' + i).textContent = cfg.fixed[i] || ''; });
+    $('setScreen').classList.remove('active');
+    $('runScreen').classList.add('active');
+    document.body.classList.add('runMode');
+    stop();
+    $('remainLabel').textContent = 'スタートを押してください';
+    resizeClock();
+  }
+  function showSet() {
+    stop();
+    $('runScreen').classList.remove('active');
+    $('setScreen').classList.add('active');
+    document.body.classList.remove('runMode');
+    renderSettings();
+  }
+
+  // ---------- 全画面 ----------
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.();
+  }
+  document.addEventListener('fullscreenchange', () => {
+    $('fsLink').textContent = document.fullscreenElement ? '全画面をやめる' : '全画面にする';
+    setTimeout(() => { if ($('runScreen').classList.contains('active')) resizeClock(); }, 60);
+  });
+
+  // ---------- イベント ----------
+  $('setBtn').onclick = showRun;
+  $('startBtn').onclick = () => { running ? stop() : start(); };
+  $('settingsLink').onclick = showSet;
+  $('fsLink').onclick = toggleFullscreen;
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
+    if ($('padOverlay').classList.contains('open')) {
+      if (/^[0-9]$/.test(e.key)) document.querySelector(`#padKeys [data-d="${e.key}"]`).click();
+      else if (e.key === 'Backspace') $('padBack').click();
+      else if (e.key === 'Enter') padOk();
+      else if (e.key === 'Escape') closePad();
+      return;
+    }
+    if ($('runScreen').classList.contains('active')) {
+      if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); running ? stop() : start(); }
+      else if (e.key === 'Escape') showSet();
+    } else if (e.key === 'Enter') showRun();
+    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  });
+
+  renderSettings();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
