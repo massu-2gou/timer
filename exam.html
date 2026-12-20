@@ -173,10 +173,6 @@
     get() { try { return JSON.parse(localStorage.getItem('examTimer') || '{}'); } catch (e) { return {}; } },
     set(v) { try { localStorage.setItem('examTimer', JSON.stringify(v)); } catch (e) {} }
   };
-  function todayText() {
-    const d = new Date();
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-  }
 
   // ---------- 設定画面 ----------
   function renderSet() {
@@ -394,8 +390,6 @@
   if (saved.sec) digits = secToDigits(saved.sec);
   const lbl = saved.labels || ['', '', ''];
   [1, 2, 3].forEach(i => { $('label' + i).value = lbl[i - 1] || ''; });
-  // 3つめの欄が空か日付なら、きょうの日付にする
-  if (!$('label3').value || /^\d{4}年\d{1,2}月\d{1,2}日$/.test($('label3').value)) $('label3').value = todayText();
   renderSet();
 })();
 </script>
